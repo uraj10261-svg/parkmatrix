@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ParkMatrix – Where to send the cars</title>
+<meta name="claude:search" content="Parking dispatch tool for a mall car park. Enter how many cars are arriving and it assigns each car to a bay using matrices: an occupancy matrix, zone loads by matrix multiplication, a cost matrix of drive, walk and jam time, a minimum-cost assignment, and a Markov chain forecast of how busy the lot will be. Similar to a parking guidance system.">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#16202b;--mut:#5b6a7a;--line:#d9e0e8;--acc:#2563eb;--free:#dcf2e3;--occ:#efc4c4;--lane:#e8ecf1;--ok:#15803d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151b;--card:#18202a;--ink:#e8edf3;--mut:#93a1b1;--line:#2a3542;--acc:#6ea0ff;--free:#1f4430;--occ:#5a2b2b;--lane:#222c38;--ok:#4ade80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151b;--card:#18202a;--ink:#e8edf3;--mut:#93a1b1;--line:#2a3542;--acc:#6ea0ff;--free:#1f4430;--occ:#5a2b2b;--lane:#222c38;--ok:#4ade80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:1040px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}.sub{color:var(--mut);margin:2px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.in{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}.f{flex:1 1 200px;min-width:0}
+label{display:block;font-size:13px;margin:0 0 4px;color:var(--mut)}
+select,input[type=range]{width:100%;font:inherit}
+select{padding:7px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.main{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.main>.card{margin:0}
+.map{flex:1 1 400px;min-width:0}.res{flex:1 1 340px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.d{font-size:10px;text-align:center;color:#fff;background:var(--k);border-radius:6px;padding:4px 1px;line-height:1.15}
+.b{aspect-ratio:1.15;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;user-select:none}
+.b.free{background:var(--free)}.b.occ{background:var(--occ);opacity:.8}
+.b.pv{color:#fff;font-weight:700;background:var(--k);opacity:1}
+.ln{background:var(--lane);border-radius:6px;font-size:10px;color:var(--mut);display:flex;align-items:center;justify-content:center;min-height:22px}
+.stats{display:flex;gap:8px;margin-bottom:10px}.st{flex:1;background:var(--bg);border-radius:8px;padding:6px 8px}.st b{display:block;font-size:18px}.st span{font-size:11px;color:var(--mut)}
+.hint,small{color:var(--mut);font-size:12px}
+.sm{overflow-x:auto;margin:6px 0}
+table{border-collapse:collapse;font-size:13px;width:100%}td,th{border:1px solid var(--line);padding:3px 7px;text-align:center}
+.big{font-size:20px;font-weight:700}.ok{color:var(--ok)}
+.sum{display:flex;gap:8px;margin:8px 0}.sum div{flex:1;background:var(--bg);border-radius:8px;padding:8px}.sum b{display:block;font-size:18px}.sum span{font-size:11px;color:var(--mut)}
+pre{background:var(--bg);border-radius:8px;padding:8px;overflow-x:auto;font-size:12px;margin:6px 0}
+details>summary{cursor:pointer;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tags span{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mut)}
+.foot{color:var(--mut);font-size:12px}
+.ovl{position:fixed;inset:0;background:rgba(10,15,22,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.ovl[hidden]{display:none}
+.ovc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:540px;width:100%;max-height:85vh;overflow:auto}
+.oh{display:flex;gap:10px;align-items:center;margin-bottom:10px}.oh .btn{margin-left:auto;padding:3px 10px;font-size:12px}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.pbar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;margin-bottom:12px}#pb{height:100%;width:0;background:var(--acc);transition:width .4s}
+.os{display:flex;gap:9px;margin:8px 0;font-size:13px;animation:fi .3s}.os small{display:block;color:var(--mut)}
+.os i{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--acc);animation:sp .8s linear infinite}
+.os.done i{animation:none;background:var(--ok);border-color:var(--ok);color:#fff;font-style:normal;font-size:10px;text-align:center;line-height:12px}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}}
+</style></head><body><div class="app">
+<h1>ParkMatrix</h1>
+<p class="sub">Phoenix Marketcity Bengaluru · tell it how many cars are coming and it tells you which bay to send each one to</p>
+<div class="card in">
+<div class="f"><label>Cars coming: <b id="nv">6</b></label><input type="range" id="n" min="1" max="12" value="6"></div>
+<div class="f"><label>Where are they going?</label><select id="dm"></select></div>
+<div class="f"><label>Lot occupancy now: <b id="ov">45</b>%</label><input type="range" id="oc" min="15" max="85" value="45"></div>
+<button class="btn p" id="go">Where do I send them?</button><button class="btn" id="clr">Reset parking data</button>
+</div>
+<div class="main">
+<div class="card map"><div class="stats"><div class="st"><b id="sf">0</b><span>Free bays</span></div><div class="st"><b id="so">0%</b><span>Occupancy</span></div><div class="st"><b id="ss">–</b><span>Lot state</span></div></div>
+<div class="grid" id="grid"></div>
+<p class="hint">Numbered bays are the plan, coloured by destination. Tap any bay to flip it free or occupied. Zones: Z1 upper left · Z2 upper right · Z3 lower left · Z4 lower right. Cars enter at the bottom left.</p></div>
+<div class="card res" id="out"></div></div>
+<div class="ovl" id="ovl" hidden><div class="ovc"><div class="oh"><span class="spin" id="spin"></span><b id="ot">Working it out…</b><button class="btn" id="skip">Skip</button></div><div class="pbar"><div id="pb"></div></div><div id="osteps"></div></div></div>
+<div id="how" style="margin-top:14px"></div>
+<details class="card"><summary>Time settings</summary>
+<label style="margin-top:8px">Driving time per cell: <b id="tdv">2</b> s</label><input type="range" id="td" min="1" max="6" value="2">
+<label>Walking time per cell: <b id="twv">4</b> s</label><input type="range" id="tw" min="2" max="10" value="4">
+<label>Jam delay per extra car in a zone: <b id="kjv">6</b> s</label><input type="range" id="kj" min="0" max="15" value="6"></details>
+<p class="foot">The map is a scaled-down 32-bay section of the lot used to demonstrate the method. Distances are counted in grid cells, and the times are adjustable estimates.</p>
+</div>
+<script>
+const $=s=>document.querySelector(s),R=6,C=8;
+const DS=[{n:'Mall entrance',s:'Entrance',c:1,k:'#2563eb'},{n:'Food court',s:'Food court',c:4,k:'#c2620a'},{n:'Cinema',s:'Cinema',c:7,k:'#9333ea'}];
+const L={0:'A',1:'B',3:'C',4:'D'},SN=['Low','Medium','High'],ZN=['Z1','Z2','Z3','Z4'],MIX=[0,1,0,2,1,0,2,0,1,0,2,1];
+const P=[[.6,.3,.1],[.2,.5,.3],[.1,.3,.6]];
+let A,pv={},LOG=[],busy=false,skipped=false;
+const key=(r,c)=>r+','+c,lab=(r,c)=>L[r]+(c+1),zone=(r,c)=>(r<2?0:2)+(c<4?0:1);
+const drive=(r,c)=>c+(5-r),walk=(r,c,d)=>r+1+Math.abs(c-DS[d].c);
+const slots=()=>{const s=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(r!=2&&r!=5)s.push([r,c]);return s};
+const frees=()=>slots().filter(([r,c])=>A[r][c]===0);
+function seed(){let s=11;const f=()=>(s=s*16807%2147483647)/2147483647,p=$('#oc').value/100;A=[];for(let r=0;r<R;r++){A.push([]);for(let c=0;c<C;c++)A[r].push(r==2||r==5?-1:(f()<p?1:0))}}
+function hung(a){const n=a.length,m=a[0].length,u=Array(n+1).fill(0),v=Array(m+1).fill(0),p=Array(m+1).fill(0),way=Array(m+1).fill(0);
+for(let i=1;i<=n;i++){p[0]=i;let j0=0;const mv=Array(m+1).fill(Infinity),us=Array(m+1).fill(false);
+do{us[j0]=true;const i0=p[j0];let d=Infinity,j1=0;
+for(let j=1;j<=m;j++)if(!us[j]){const cur=a[i0-1][j-1]-u[i0]-v[j];if(cur<mv[j]){mv[j]=cur;way[j]=j0}if(mv[j]<d){d=mv[j];j1=j}}
+for(let j=0;j<=m;j++)if(us[j]){u[p[j]]+=d;v[j]-=d}else mv[j]-=d;j0=j1}while(p[j0]!=0);
+do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
+const res=Array(n);for(let j=1;j<=m;j++)if(p[j])res[p[j]-1]=j-1;return res}
+const mul=v=>v.map((_,j)=>v.reduce((a,x,i)=>a+x*P[i][j],0));
+function draw(){let h='';
+for(let c=0;c<C;c++){const d=DS.findIndex(x=>x.c===c);h+=d>=0?`<div class="d" style="--k:${DS[d].k}">${DS[d].s}</div>`:'<div></div>'}
+for(let r=0;r<R;r++)for(let c=0;c<C;c++){const v=A[r][c],k=key(r,c);
+if(v<0){h+=`<div class="ln">${r==5&&c==0?'ENTRY ▶':r==5&&c==C-1?'◀ EXIT':'·'}</div>`;continue}
+h+=pv[k]?`<div class="b pv" style="--k:${DS[pv[k].d].k}" data-k="${k}">${pv[k].n}</div>`:`<div class="b ${v?'occ':'free'}" data-k="${k}">${lab(r,c)}</div>`}
+$('#grid').innerHTML=h;const o=slots().filter(([r,c])=>A[r][c]).length,p=o/32;
+$('#sf').textContent=32-o;$('#so').textContent=Math.round(p*100)+'%';$('#ss').textContent=SN[p<.35?0:p<.7?1:2]}
+function run(){
+const n=+$('#n').value,mode=+$('#dm').value,td=+$('#td').value,tw=+$('#tw').value,k=+$('#kj').value,F=frees();pv={};LOG=[];
+$('#nv').textContent=n;$('#ov').textContent=Math.round((32-F.length)/32*100);$('#tdv').textContent=td;$('#twv').textContent=tw;$('#kjv').textContent=k;
+if(F.length<n){$('#out').innerHTML=`<b>Not enough free bays.</b><p>Only ${F.length} bays are free. Lower the number of cars or the lot occupancy.</p>`;$('#how').innerHTML='';draw();return}
+const S=slots(),a=S.map(([r,c])=>A[r][c]),Z=[0,1,2,3].map(z=>S.map(([r,c])=>zone(r,c)===z?1:0));
+const zb=Z.map(x=>x.reduce((p,q)=>p+q,0)),zo=Z.map(x=>x.reduce((p,q,i)=>p+q*a[i],0)),u=zo.map((x,i)=>x/zb[i]);
+const cars=Array.from({length:n},(_,i)=>mode>=0?mode:MIX[i]),zf=F.map(([r,c])=>zone(r,c));
+LOG.push(['Building the occupancy matrix A','6 × 8 grid: '+(32-F.length)+' bays occupied, '+F.length+' free, lanes marked −1']);
+LOG.push(['Multiplying zone matrix Z by the occupancy vector a','Z·a = ['+zo.join(', ')+'] cars in zones with ['+zb.join(', ')+'] bays, so loads are '+u.map(x=>Math.round(x*100)+'%').join(', ')]);
+const base=cars.map(d=>F.map(([r,c])=>drive(r,c)*td+walk(r,c,d)*tw));
+LOG.push(['Building the cost matrix C = T_drive + T_walk + J',n+' cars × '+F.length+' free bays = '+(n*F.length)+' entries, each in seconds. Drive '+td+' s per cell, walk '+tw+' s per cell']);
+const exact=asg=>{const m=[0,0,0,0];let t=0;asg.forEach((j,i)=>{t+=base[i][j]+4*k*u[zf[j]];m[zf[j]]++});m.forEach(x=>t+=k*x*(x-1)/2);return t};
+const cnt=asg=>{const m=[0,0,0,0];asg.forEach(j=>m[zf[j]]++);return m};
+const used=new Set(),ab=cars.map(()=>{let b=-1;F.forEach(([r,c],j)=>{if(!used.has(j)&&(b<0||drive(r,c)<drive(...F[b])))b=j});used.add(b);return b}),tB=exact(ab);
+LOG.push(['Simulating the usual way: each car takes the first free bay near the entry','Total time '+Math.round(tB)+' s including jam delays']);
+let m=[0,0,0,0],best=null,bt=1e9,bc=null;
+for(let it=0;it<6;it++){const cost=base.map(row=>row.map((x,j)=>x+4*k*u[zf[j]]+k*m[zf[j]])),asg=hung(cost),t=exact(asg);
+LOG.push(['Hungarian pass '+(it+1)+' of 6: finding the minimum-sum assignment in C','Cars per zone '+cnt(asg).join(' / ')+' · total '+Math.round(t)+' s'+(t<bt?' · new best':'')]);if(t<bt){bt=t;best=asg;bc=cost}const q=cnt(asg);m=m.map((x,z)=>(x+q[z])/2)}
+best.forEach((j,i)=>{pv[key(...F[j])]={n:i+1,d:cars[i]}});
+const sv=Math.max(0,tB-bt),pc=tB?Math.round(sv/tB*100):0,mx=Math.max(...cnt(best)),mb=Math.max(...cnt(ab));
+const rows=best.map((j,i)=>`<tr><td>${i+1}</td><td>${DS[cars[i]].s}</td><td><b>${lab(...F[j])}</b></td><td>${ZN[zf[j]]}</td><td>${Math.round(base[i][j])} s</td></tr>`).join('');
+const s0=o=>o,o0=slots().filter(([r,c])=>A[r][c]).length,s2=Math.min(1,(o0+n)/32),i2=s2<.35?0:s2<.7?1:2;
+let q=[0,0,0];q[i2]=1;const fr=[['After these cars park',q]];for(let t=1;t<=3;t++){q=mul(q);fr.push(['+'+t+(t>1?' intervals':' interval'),q])}
+let st=[1/3,1/3,1/3];for(let t=0;t<300;t++)st=mul(st);fr.push(['Long run',st]);
+const ft=fr.map(([x,y])=>`<tr><th>${x}</th>`+y.map(z=>`<td>${(z*100).toFixed(0)}%</td>`).join('')+'</tr>').join(''),bi=fr[3][1].indexOf(Math.max(...fr[3][1]));
+LOG.push(['Forecasting with the Markov matrix P','Lot will be '+SN[i2]+' after these cars park. Computing the state vector times P, P², P³ gives '+SN[bi]+' as most likely in 3 intervals']);
+LOG.push(['Plan ready','Time saved: '+Math.round(sv)+' s'+(tB?' ('+pc+'%)':'')+' compared with the usual way']);
+$('#out').innerHTML=`<div class="big">Send the ${n} car${n>1?'s':''} like this</div>
+<div class="sm"><table><tr><th>Car</th><th>Going to</th><th>Send to bay</th><th>Zone</th><th>Drive + walk</th></tr>${rows}</table></div>
+<div class="sum"><div><b>${Math.round(bt)} s</b><span>With ParkMatrix</span></div><div><b>${Math.round(tB)} s</b><span>Taking the first bay near the entry</span></div><div><b class="ok">${Math.round(sv)} s${tB?' ('+pc+'%)':''}</b><span>Time saved</span></div></div>
+<p class="hint">Jam check: the most cars sent into one zone is ${mx} with ParkMatrix against ${mb} without it.</p>
+<button class="btn p" onclick="commitPlan()">Send these cars</button>`;
+const [r0,c0]=F[best[0]],i0=best[0];
+$('#how').innerHTML=`<div class="card"><b>How the matrices made this decision</b>
+<div class="tags"><span>Matrix representation</span><span>Matrix multiplication</span><span>Addition and scalar multiplication</span><span>Minimum-cost assignment</span><span>Powers of a stochastic matrix</span><span>Eigenvector</span></div>
+<details open><summary>1. The lot as a matrix A</summary><p class="hint">0 = free bay, 1 = occupied bay, −1 = driving lane.</p><pre>${A.map(r=>r.map(v=>String(v).padStart(2)).join('  ')).join('\n')}</pre></details>
+<details open><summary>2. Zone loads by matrix multiplication (Z · a)</summary><p class="hint">Z is a 4 × 32 zone matrix with a 1 where a bay belongs to a zone. a is the vector of bay occupancies. The product gives cars per zone.</p>
+<div class="sm"><table><tr><th></th>${ZN.map(z=>`<th>${z}</th>`).join('')}</tr><tr><th>Occupied (Z·a)</th>${zo.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>Bays in zone</th>${zb.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>Load</th>${u.map(x=>`<td>${(x*100).toFixed(0)}%</td>`).join('')}</tr></table></div></details>
+<details open><summary>3. Cost matrix C = T<sub>drive</sub> + T<sub>walk</sub> + J</summary><p class="hint">Each entry is the seconds for one car to use one bay: driving time, plus walking time to its destination, plus a jam penalty from the zone load and the cars already sent there. Columns are the bays chosen. The green diagonal is the plan.</p>
+<p class="hint">Example, car 1 to bay ${lab(r0,c0)}: drive ${drive(r0,c0)}×${td} = ${drive(r0,c0)*td} s, walk ${walk(r0,c0,cars[0])}×${tw} = ${walk(r0,c0,cars[0])*tw} s, jam ${Math.round(bc[0][i0]-base[0][i0])} s, total ${Math.round(bc[0][i0])} s.</p>
+<div class="sm"><table><tr><th></th>${best.map(j=>`<th>${lab(...F[j])}</th>`).join('')}</tr>${cars.map((d,i)=>`<tr><th>Car ${i+1}</th>`+best.map((j,x)=>`<td${i===x?' style="background:var(--free);font-weight:700"':''}>${Math.round(bc[i][j])}</td>`).join('')+'</tr>').join('')}</table></div></details>
+<details open><summary>4. Choosing the assignment</summary><p class="hint">Of all the ways to match cars to bays, the Hungarian method picks the one with the smallest sum of C entries. Because the jam penalty depends on where other cars go, it is recomputed a few times and the best plan is kept. Sum of the green diagonal, with jams counted: ${Math.round(bt)} s.</p></details>
+<details open><summary>5. Prediction with a Markov matrix P</summary><p class="hint">Each row of P gives the chance of moving from one lot state to another in one interval. Multiply the state vector by P, P², P³ to forecast. Replace the sample P with your own counts. Most likely state three intervals later: <b>${SN[bi]}</b>.</p>
+<div class="sm"><table><tr><th>P</th><th>Low</th><th>Medium</th><th>High</th></tr>${P.map((r,i)=>`<tr><th>${SN[i]}</th>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>
+<div class="sm"><table><tr><th></th><th>Low</th><th>Medium</th><th>High</th></tr>${ft}</table></div>
+<p class="hint">The long-run row solves πP = π, an eigenvector problem.</p></details></div>`;
+draw()}
+function commitPlan(){Object.keys(pv).forEach(k=>{const[r,c]=k.split(',');A[r][c]=1});pv={};$('#how').innerHTML='';$('#out').innerHTML='<div class="big">Cars sent</div><p>Those bays are now occupied. Change the number of cars to plan the next wave.</p>';draw()}
+$('#dm').innerHTML='<option value="-1">Mixed (entrance, food court, cinema)</option>'+DS.map((d,i)=>`<option value="${i}">${d.n}</option>`).join('');
+['n','dm','td','tw','kj'].forEach(i=>$('#'+i).addEventListener('input',run));
+$('#oc').addEventListener('input',()=>{seed();run()});$('#go').onclick=animate;$('#skip').onclick=()=>{skipped=true};$('#clr').onclick=()=>{A=A.map(r=>r.map(v=>v<0?v:0));pv={};run()};
+function animate(){if(busy)return;busy=true;skipped=false;run();const lg=LOG.slice(),ov=$('#ovl'),box=$('#osteps'),pb=$('#pb');
+if(!lg.length){busy=false;return}
+box.innerHTML='';pb.style.width='0';$('#ot').textContent='Working it out…';$('#spin').style.display='';ov.hidden=false;let i=0;
+const fin=()=>{ov.hidden=true;busy=false;$('#out').scrollIntoView({behavior:'smooth',block:'start'})};
+const step=()=>{if(skipped){fin();return}
+if(box.lastChild){box.lastChild.classList.add('done');box.lastChild.firstChild.textContent='✓'}
+if(i>=lg.length){pb.style.width='100%';$('#ot').textContent='Done';$('#spin').style.display='none';setTimeout(fin,900);return}
+const d=document.createElement('div');d.className='os';d.innerHTML='<i></i><div><b>'+lg[i][0]+'</b><small>'+lg[i][1]+'</small></div>';box.appendChild(d);
+pb.style.width=Math.round((i+1)/(lg.length+1)*100)+'%';$('.ovc').scrollTop=1e5;i++;setTimeout(step,650)};
+step()}
+$('#grid').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;const[r,c]=k.split(',');A[r][c]=A[r][c]?0:1;run()});
+seed();run();
+</script></body></html>
